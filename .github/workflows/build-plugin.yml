@@ -2,8 +2,6 @@ name: Build GuoDuo plugin
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 
 concurrency:
   group: build-guoduo-plugin
