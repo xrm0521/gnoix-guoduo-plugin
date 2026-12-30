@@ -1,0 +1,1 @@
+{"apiVersion":1,"author":"Tentacion","binaryPath":"GuoDuoPlugin.framework/GuoDuoPlugin","details":"果多 Gnoix 插件版：短剧浏览、搜索、收藏、播放与离线缓存。源码来自开源项目 81199000/GuoDuo (GPL-3.0)，本插件同为 GPL-3.0。","entryClass":"GuoDuoPluginEntry","id":"guoduo","minIOSVersion":"18.4","name":"果多","version":"1.0.0"}

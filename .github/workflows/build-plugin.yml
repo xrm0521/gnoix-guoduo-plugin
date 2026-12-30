@@ -1,0 +1,86 @@
+name: Build GuoDuo plugin
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: build-guoduo-plugin
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode 16
+        run: |
+          XCODE_APP=$(ls -d /Applications/Xcode_16.[0-9]*.app 2>/dev/null | tail -n 1)
+          if [ -z "$XCODE_APP" ]; then XCODE_APP=$(ls -d /Applications/Xcode_16.app 2>/dev/null | head -n 1); fi
+          if [ -n "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP"; fi
+          xcodebuild -version
+
+      - name: Clone GuoDuo and Gnoix
+        run: |
+          git clone --depth 1 https://github.com/81199000/GuoDuo.git GuoDuoSrc
+          git clone --depth 1 https://github.com/oilycn/Gnoix.git Gnoix
+          python3 scripts/patch_guoduo.py GuoDuoSrc
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build framework (generic iOS device, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project GuoDuoPlugin.xcodeproj \
+            -scheme GuoDuoPlugin \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO \
+            build 2>&1 | tee /tmp/build.log
+
+      - name: Package .gnoixplugin
+        run: |
+          FW=DerivedData/Build/Products/Release-iphoneos/GuoDuoPlugin.framework
+          test -f "$FW/GuoDuoPlugin"
+          test -f "$FW/Info.plist"
+          lipo -info "$FW/GuoDuoPlugin"
+          ls -la "$FW"
+          rm -rf stage guoduo.gnoixplugin
+          mkdir stage
+          cp -R "$FW" stage/
+          cp manifest.json stage/manifest.json
+          cat stage/manifest.json
+          (cd stage && zip -q -r -y ../guoduo.gnoixplugin .)
+          unzip -l guoduo.gnoixplugin | head -n 30
+          ls -lh guoduo.gnoixplugin
+
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: guoduo.gnoixplugin
+          path: guoduo.gnoixplugin
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.0.0 guoduo.gnoixplugin --repo "$GITHUB_REPOSITORY" --title "GuoDuo Gnoix plugin v1.0.0" || gh release upload v1.0.0 guoduo.gnoixplugin --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Publish build log on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -n 400 /tmp/build.log > build-log-tail.txt || echo "no build log" > build-log-tail.txt
+          gh release create build-logs build-log-tail.txt --repo "$GITHUB_REPOSITORY" --title "Build logs" || gh release upload build-logs build-log-tail.txt --repo "$GITHUB_REPOSITORY" --clobber
