@@ -14,16 +14,15 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select newest Xcode 26
+      - name: Select newest Xcode 27
         run: |
-          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$XCODE_APP" ]; then XCODE_APP=/Applications/Xcode.app; fi
-          sudo xcode-select -s "$XCODE_APP"
+          XCODE_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$XCODE_APP" ]; then sudo xcode-select -s "$XCODE_APP"; fi
           xcodebuild -version
 
       - name: Clone GuoDuo and Gnoix
