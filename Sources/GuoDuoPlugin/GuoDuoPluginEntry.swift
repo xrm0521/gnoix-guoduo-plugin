@@ -92,5 +92,7 @@ struct GuoDuoRootContainer: View {
         HGRootView()
             .tint(HGTheme.accent)
             .preferredColorScheme(colorScheme)
+            // Gnoix 浮动底栏约占底部 82pt；根页面底栏/胶囊整体上移 51pt（34 → 85），留约 3pt 缝。
+            .environment(\.hgHostBottomInset, 51)
     }
 }

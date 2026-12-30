@@ -7,6 +7,7 @@
 2. hgcore.js / 字体 / Assets.car 图片改从插件 framework bundle 加载。
 3. 版本号、核心热更基线从插件 framework 的 Info.plist 读取。
 4. LVCore 改为 import CLvguo（framework 不支持 bridging header，改用 module map）。
+5. 根级底栏/胶囊避让 Gnoix 浮动底栏，全屏播放页仍按原布局。
 """
 import pathlib
 import sys
@@ -70,5 +71,36 @@ patch("UI/ODNotices.swift",
 
 # 4. C 模块导入
 patch("Core/LVCore.swift", "import UIKit", "import UIKit\nimport CLvguo", 1)
+
+
+# 5. 宿主（Gnoix）底栏避让：给根级底栏/胶囊留出 Gnoix 浮动底栏高度，全屏播放页仍按原布局
+patch("App/HongGuoApp.swift",
+      "    /// 刚进推荐的时刻：这之后 1.5 秒内才出现的右侧栏（会话晚建好）自己播一遍长出来的动画\n    @Entry var hgRailEnterAt: Date? = nil",
+      "    /// 刚进推荐的时刻：这之后 1.5 秒内才出现的右侧栏（会话晚建好）自己播一遍长出来的动画\n    @Entry var hgRailEnterAt: Date? = nil\n    /// 宿主 Gnoix 浮动底栏占用的底部高度（插件容器注入；独立 App / 全屏播放页为 0）\n    @Entry var hgHostBottomInset: CGFloat = 0",
+      1)
+patch("App/HongGuoApp.swift",
+      "            .fullScreenCover(item: $router.player) { HGPlayerScreen(request: $0) }",
+      "            .fullScreenCover(item: $router.player) { HGPlayerScreen(request: $0).environment(\\.hgHostBottomInset, 0) }",
+      1)
+patch("Player/HGNavCapsule.swift",
+      "struct HGNavPlaced: ViewModifier {\n    let onLeft: Bool\n    @AppStorage(HGNavPlacement.insetKey) private var extra = 0.0   // 设置一改就重排",
+      "struct HGNavPlaced: ViewModifier {\n    let onLeft: Bool\n    @Environment(\\.hgHostBottomInset) private var hostBottomInset\n    @AppStorage(HGNavPlacement.insetKey) private var extra = 0.0   // 设置一改就重排",
+      1)
+patch("Player/HGNavCapsule.swift",
+      "            .padding(.bottom, HGNavPlacement.bottom)",
+      "            .padding(.bottom, HGNavPlacement.bottom + hostBottomInset)",
+      1)
+patch("UI/HGShelfHome.swift",
+      "    @AppStorage(HGNavMetrics.leftKey) private var capsuleLeft = false",
+      "    @AppStorage(HGNavMetrics.leftKey) private var capsuleLeft = false\n    @Environment(\\.hgHostBottomInset) private var hostBottomInset",
+      1)
+patch("UI/HGShelfHome.swift",
+      "dock(size, width: wide ? infoW : nil).padding(.bottom, max(0, HGNavPlacement.bottom - sb))",
+      "dock(size, width: wide ? infoW : nil).padding(.bottom, max(0, HGNavPlacement.bottom + hostBottomInset - sb))",
+      1)
+patch("UI/HGShelfHome.swift",
+      "y: max(0, sb - HGNavPlacement.bottom))",
+      "y: max(0, sb - HGNavPlacement.bottom - hostBottomInset))",
+      1)
 
 print("guoduo patches applied:", total)
